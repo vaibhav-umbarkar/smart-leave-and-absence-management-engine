@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Team Absence — HR / Manager</title>
+<style>
+  body { margin: 0; font-family: system-ui, sans-serif; background: #f5f7fb; color: #0f172a; }
+  body.auth-checking main { display: none; }
+  header { display: flex; align-items: center; gap: 12px; padding: 14px 24px;
+           background: #fff; border-bottom: 1px solid #e2e8f0; flex-wrap: wrap; }
+  .logo { font-weight: 700; }
+  .logo span { color: #2563eb; }
+  .role { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 99px;
+          background: #fae8ff; color: #86198f; text-transform: uppercase; letter-spacing: .05em; }
+  .role.mgr { background: #e0e7ff; color: #3730a3; }
+  .spacer { flex: 1; }
+  .who { font-size: 13.5px; color: #64748b; }
+  .avatar { display: inline-grid; place-items: center; width: 32px; height: 32px;
+            border-radius: 50%; background: #dbeafe; color: #1d4ed8;
+            font-weight: 600; margin-right: 8px; }
+  .switch { font-size: 12px; color: #2563eb; text-decoration: none; border: 1px solid #c7d2fe;
+            padding: 6px 10px; border-radius: 8px; font-weight: 600; }
+
+  main { max-width: 1240px; margin: 0 auto; padding: 24px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: #64748b; font-size: 13px; margin: 0 0 20px; }
+
+  .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 18px;
+          box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+  .card h2 { font-size: 14px; margin: 0 0 14px; display: flex; align-items: center; gap: 8px; }
+  .count { background: #eff6ff; color: #1d4ed8; font-size: 11px; font-weight: 700;
+           padding: 2px 8px; border-radius: 99px; }
+  .flow-note { background: #f8fafc; border-left: 3px solid #93c5fd; padding: 9px 12px;
+               border-radius: 6px; font-size: 12px; color: #475569; margin-bottom: 14px; }
+
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+          gap: 14px; margin-bottom: 18px; }
+  .kpi { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 16px 18px;
+         box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+  .kpi .n { font-size: 26px; font-weight: 700; line-height: 1; }
+  .kpi .l { font-size: 12px; color: #64748b; margin-top: 6px; }
+  .kpi.alert .n { color: #b91c1c; }
+
+  .grid { display: grid; grid-template-columns: minmax(360px, 1fr) minmax(460px, 1.3fr);
+          gap: 16px; align-items: start; }
+  @media (max-width: 980px) { .grid { grid-template-columns: 1fr; } }
+
+  .appr { display: flex; gap: 12px; align-items: center; padding: 12px;
+          border: 1px solid #e2e8f0; border-radius: 11px; margin-bottom: 10px; }
+  .appr:last-child { margin-bottom: 0; }
+  .who2 { flex: 1; min-width: 0; }
+  .nm   { font-weight: 600; font-size: 13.5px; }
+  .dt   { font-size: 12px; color: #64748b; margin-top: 2px; }
+  .rs   { font-size: 12px; color: #64748b; margin-top: 4px; font-style: italic; }
+  .pill { font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 99px;
+          background: #fae8ff; color: #86198f; margin-left: 6px; }
+  .pill.mgr { background: #e0e7ff; color: #3730a3; }
+  .acts { display: flex; gap: 6px; }
+  .btn  { border: 0; border-radius: 9px; padding: 8px 13px; font-weight: 600;
+          font-size: 12.5px; cursor: pointer; background: #2563eb; color: #fff;
+          font-family: inherit; }
+  .btn.ok   { background: #15803d; }
+  .btn.bad  { background: #b91c1c; }
+  .btn.ghost { background: #fff; color: #0f172a; border: 1px solid #e2e8f0; }
+
+  .cal-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .cal-head .m { font-weight: 600; font-size: 13.5px; flex: 1; }
+  .cal-nav { width: 30px; height: 30px; border-radius: 8px; border: 1px solid #e2e8f0;
+             background: #fff; cursor: pointer; font-size: 14px; }
+  .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+  .dow { font-size: 10.5px; text-transform: uppercase; color: #64748b; text-align: center;
+         padding: 4px 0; letter-spacing: .06em; font-weight: 600; }
+  .cell { min-height: 66px; border: 1px solid #e2e8f0; border-radius: 9px; padding: 5px 6px;
+          font-size: 11px; display: flex; flex-direction: column; gap: 3px; overflow: hidden; }
+  .cell b { font-size: 11.5px; color: #334155; }
+  .cell.blank { border: 0; }
+  .cell.today { outline: 2px solid #bfdbfe; background: #f8fbff; }
+  .chip { display: block; border-radius: 5px; padding: 1px 5px; font-size: 10px;
+          font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chip.sick   { background: #fee2e2; color: #b91c1c; }
+  .chip.casual { background: #fef3c7; color: #b45309; }
+  .chip.earned { background: #dcfce7; color: #15803d; }
+  .chip.unpaid { background: #e2e8f0; color: #475569; }
+  .chip.more   { background: #f1f5f9; color: #64748b; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 14px;
+            font-size: 11.5px; color: #64748b; }
+  .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 3px;
+              margin-right: 5px; vertical-align: middle; }
+
+  .report { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+
+  #toast { position: fixed; right: 20px; bottom: 20px; z-index: 50; }
+  .toast { background: #0f172a; color: #fff; padding: 11px 15px; border-radius: 10px;
+           font-size: 13px; margin-top: 8px; }
+  .toast.ok  { background: #15803d; }
+  .toast.err { background: #b91c1c; }
+</style>
+</head>
+<body class="auth-checking">
+
+<header>
+  <div class="logo">Leave<span>Desk</span></div>
+  <span class="role" id="role-badge">HR Admin</span>
+  <div class="spacer"></div>
+  <a class="switch" id="role-switch" href="?role=manager">Switch to Manager</a>
+  <a class="switch" id="logout-link" href="#">Sign Out</a>
+  <div class="who"><span class="avatar" id="user-ini">MK</span><span id="user-name">Meera Kulkarni</span></div>
+</header>
+
+<main>
+  <h1 id="page-title">HR approval queue</h1>
+  <p class="sub" id="page-sub">HR reviews all new leave requests first. If HR doesn't act in 5 days, the request escalates to the manager.</p>
+
+  <section class="kpis" id="kpis"></section>
+
+  <div class="grid">
+    <section class="card">
+      <h2><span id="appr-title">Pending HR approval</span> <span class="count" id="appr-count">0</span></h2>
+      <div class="flow-note" id="flow-note"></div>
+      <div id="approvals"></div>
+    </section>
+
+    <section class="card">
+      <div class="cal-head">
+        <button class="cal-nav" id="prev-month">‹</button>
+        <span class="m" id="month-label"></span>
+        <button class="cal-nav" id="next-month">›</button>
+      </div>
+      <div class="cal" id="calendar"></div>
+      <div class="legend">
+        <span><i style="background:#dcfce7"></i>Earned</span>
+        <span><i style="background:#fef3c7"></i>Casual</span>
+        <span><i style="background:#fee2e2"></i>Sick</span>
+        <span><i style="background:#e2e8f0"></i>Unpaid</span>
+      </div>
+    </section>
+  </div>
+
+  <section class="card" style="margin-top:16px">
+    <h2>Leave report</h2>
+    <div class="report">
+      <span class="dt">Approved absences and pending requests in the visible period.</span>
+      <div style="flex:1"></div>
+      <button class="btn ghost" id="download">Download CSV</button>
+    </div>
+  </section>
+</main>
+
+<div id="toast"></div>
+
+<script>
+const CONFIG = {
+  apiBase: "https://s9x12q40c8.execute-api.ap-south-1.amazonaws.com",
+  region: "ap-south-1",
+  userPoolId: "ap-south-1_KcWZFFI6V",
+  clientId: "2tuqhdj3ki3mt84bc5nddq2vrc",
+  cognitoDomain: "https://ap-south-1kcwzffi6v.auth.ap-south-1.amazoncognito.com",
+  redirectUri: `${window.location.origin}${window.location.pathname}`,
+  routes: {
+    getApprovals: "/approvals",
+    decide: "/decision",
+    getCalendar: "/calendar",
+  },
+};
+
+const ROLE_STORAGE_KEY = "leavedesk_manager_role";
+
+const $ = s => document.querySelector(s);
+const today = new Date(); today.setHours(0,0,0,0);
+const shift = n => { const d = new Date(today); d.setDate(d.getDate() + n); return d; };
+const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const hoursAgo = n => new Date(Date.now() - n * 3600 * 1000).toISOString();
+
+const TYPES = { sick:'Sick', casual:'Casual', earned:'Earned', unpaid:'Unpaid' };
+const HR_TIMEOUT_MS      = 5 * 24 * 3600 * 1000;
+const MANAGER_TIMEOUT_MS = 5 * 24 * 3600 * 1000;
+
+function resolveRole() {
+  const params = new URLSearchParams(location.search);
+  const queryRole = params.get('role');
+  if (queryRole === 'manager' || queryRole === 'hr') {
+    sessionStorage.setItem(ROLE_STORAGE_KEY, queryRole);
+    return queryRole;
+  }
+  const savedRole = sessionStorage.getItem(ROLE_STORAGE_KEY);
+  if (savedRole === 'manager' || savedRole === 'hr') {
+    history.replaceState(null, "", `${location.pathname}?role=${savedRole}`);
+    return savedRole;
+  }
+  return 'hr';
+}
+
+const role = resolveRole();
+
+function applyRoleUi(claims) {
+  const email = claims?.email || claims?.["cognito:username"] || "";
+  if (role === 'manager') {
+    $('#role-badge').textContent = 'Manager';
+    $('#role-badge').className = 'role mgr';
+    $('#role-switch').textContent = 'Switch to HR Admin';
+    $('#role-switch').href = '?role=hr';
+    $('#user-ini').textContent = 'RN';
+    $('#user-name').textContent = email || 'Ravi Nair';
+    $('#page-title').textContent = 'Manager escalation queue';
+    $('#page-sub').textContent = 'Requests reach you only when HR does not act within 5 days. Your decision is final.';
+    $('#appr-title').textContent = 'Escalated to you';
+    $('#flow-note').textContent = 'These requests came to you after HR was silent for 5 days. Approve or reject to close them. If you do nothing for 5 days, they auto-reject.';
+  } else {
+    $('#user-name').textContent = email || 'Meera Kulkarni';
+    $('#flow-note').textContent = 'You approve first. If you do nothing for 5 days, the request auto-escalates to the manager.';
+  }
+
+  const logoutLink = $('#logout-link');
+  if (logoutLink) {
+    logoutLink.onclick = e => { e.preventDefault(); logout(); };
+  }
+}
+
+function ageMs(sinceIso) { return Date.now() - new Date(sinceIso).getTime(); }
+function fmtAge(ms) {
+  const h = Math.max(0, Math.floor(ms / 3600000));
+  if (h < 24) return `${h}h`;
+  const d = Math.floor(h / 24), rh = h % 24;
+  return rh ? `${d}d ${rh}h` : `${d}d`;
+}
+function urgencyClass(ageMsVal, timeoutMs) {
+  const p = ageMsVal / timeoutMs;
+  if (p >= 0.85) return 'bad';
+  if (p >= 0.5)  return 'warn';
+  return '';
+}
+const urgencyColor = { bad: '#b91c1c', warn: '#b45309', '': '#64748b' };
+
+const state = {
+  view: new Date(today.getFullYear(), today.getMonth(), 1),
+  leaves: [
+    { emp:'Priya Sharma',  type:'earned', from:iso(shift(-1)), to:iso(shift(1))  },
+    { emp:'Arjun Nair',    type:'sick',   from:iso(shift(0)),  to:iso(shift(0))  },
+    { emp:'Meera Iyer',    type:'casual', from:iso(shift(2)),  to:iso(shift(3))  },
+    { emp:'Rahul Verma',   type:'unpaid', from:iso(shift(5)),  to:iso(shift(9))  },
+    { emp:'Sneha Kapoor',  type:'earned', from:iso(shift(7)),  to:iso(shift(7))  },
+  ],
+  pendingHR: [
+    { id:'LR-1043', emp:'Priya Sharma', type:'earned', days:8,
+      from:iso(shift(22)), to:iso(shift(31)), reason:'Family trip',
+      pendingSince: hoursAgo(2) },
+    { id:'LR-1047', emp:'Arjun Nair', type:'casual', days:3,
+      from:iso(shift(4)), to:iso(shift(6)), reason:'Personal errand',
+      pendingSince: hoursAgo(60) },
+    { id:'LR-1048', emp:'Rahul Verma', type:'unpaid', days:5,
+      from:iso(shift(10)), to:iso(shift(14)), reason:'Extended personal leave',
+      pendingSince: hoursAgo(114) },
+  ],
+  pendingManager: [
+    { id:'LR-1042', emp:'Sneha Kapoor', type:'earned', days:4,
+      from:iso(shift(12)), to:iso(shift(15)), reason:'Wedding in family',
+      escalatedAt: hoursAgo(1) },
+  ],
+  approvedThisWeek: 12,
+};
+
+function parseJwt(token) {
+  try {
+    const base64Url = token.split('.')[1];
+    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(atob(base64));
+  } catch {
+    return null;
+  }
+}
+
+function captureTokenFromHash() {
+  if (!window.location.hash) return;
+  const params = new URLSearchParams(window.location.hash.slice(1));
+  const token = params.get("id_token") || params.get("access_token");
+  if (token) {
+    sessionStorage.setItem("cognito_token", token);
+    const savedRole = sessionStorage.getItem(ROLE_STORAGE_KEY);
+    const query = savedRole === 'manager' || savedRole === 'hr' ? `?role=${savedRole}` : window.location.search;
+    history.replaceState(null, "", window.location.pathname + query);
+  }
+}
+
+function getToken() {
+  const token = sessionStorage.getItem("cognito_token") || "";
+  if (!token) return "";
+  const claims = parseJwt(token);
+  if (!claims || (claims.exp && claims.exp * 1000 <= Date.now())) {
+    sessionStorage.removeItem("cognito_token");
+    return "";
+  }
+  return token;
+}
+
+function redirectToLogin() {
+  if (!CONFIG.cognitoDomain || !CONFIG.clientId) return;
+  const loginUrl =
+    `${CONFIG.cognitoDomain}/login?client_id=${encodeURIComponent(CONFIG.clientId)}` +
+    `&response_type=token&scope=openid+email+profile` +
+    `&redirect_uri=${encodeURIComponent(CONFIG.redirectUri)}`;
+  window.location.replace(loginUrl);
+}
+
+function logout() {
+  sessionStorage.removeItem("cognito_token");
+  if (!CONFIG.cognitoDomain || !CONFIG.clientId) {
+    window.location.reload();
+    return;
+  }
+  const logoutUrl =
+    `${CONFIG.cognitoDomain}/logout?client_id=${encodeURIComponent(CONFIG.clientId)}` +
+    `&logout_uri=${encodeURIComponent(CONFIG.redirectUri)}`;
+  window.location.replace(logoutUrl);
+}
+
+function requireAuth() {
+  captureTokenFromHash();
+  const token = getToken();
+  if (!token) {
+    redirectToLogin();
+    return null;
+  }
+  document.body.classList.remove("auth-checking");
+  return parseJwt(token);
+}
+
+async function apiFetch(path, options = {}) {
+  const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
+  const token = getToken();
+  if (token && !headers.Authorization) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  const res = await fetch(`${CONFIG.apiBase}${path}`, { ...options, headers });
+  const text = await res.text();
+  let data = {};
+  try { data = text ? JSON.parse(text) : {}; } catch { data = { raw: text }; }
+  if (!res.ok) {
+    throw new Error(data.message || data.error || `HTTP ${res.status}`);
+  }
+  return data;
+}
+
+function toast(msg, kind='') {
+  const el = document.createElement('div');
+  el.className = 'toast ' + kind;
+  el.textContent = msg;
+  $('#toast').appendChild(el);
+  setTimeout(() => el.remove(), 4200);
+}
+
+async function syncQueueFromBackend() {
+  try {
+    const data = await apiFetch(`${CONFIG.routes.getApprovals}?role=${encodeURIComponent(role)}`);
+    if (Array.isArray(data.pendingHR)) state.pendingHR = data.pendingHR;
+    if (Array.isArray(data.pendingManager)) state.pendingManager = data.pendingManager;
+    if (Array.isArray(data.leaves)) state.leaves = data.leaves;
+    if (typeof data.approvedThisWeek === 'number') state.approvedThisWeek = data.approvedThisWeek;
+    renderAll();
+  } catch {
+    // Keep initial/local queue items if GET endpoint is not deployed yet
+  }
+}
+
+function renderKpis() {
+  const todayKey = iso(today);
+  const onLeaveToday = state.leaves.filter(l => l.from <= todayKey && todayKey <= l.to).length;
+  const isHR = role === 'hr';
+  const list = isHR ? state.pendingHR : state.pendingManager;
+  const timeoutMs = isHR ? HR_TIMEOUT_MS : MANAGER_TIMEOUT_MS;
+
+  const urgent = list.filter(a => {
+    const ms = ageMs(isHR ? a.pendingSince : a.escalatedAt);
+    return ms / timeoutMs >= 0.75;
+  }).length;
+
+  const items = [
+    { n: list.length, l: isHR ? 'Pending HR' : 'Escalated to me' },
+    { n: urgent,      l: isHR ? 'Escalating soon' : 'Auto-rejecting soon',
+      alert: urgent > 0 },
+    { n: onLeaveToday, l: 'On leave today' },
+    { n: state.approvedThisWeek, l: 'Approved this week' },
+  ];
+
+  $('#kpis').innerHTML = items.map(k => `
+    <div class="kpi ${k.alert ? 'alert' : ''}">
+      <div class="n">${k.n}</div>
+      <div class="l">${k.l}</div>
+    </div>`).join('');
+}
+
+function renderApprovals() {
+  const isHR = role === 'hr';
+  const list = isHR ? state.pendingHR : state.pendingManager;
+  const timeoutMs = isHR ? HR_TIMEOUT_MS : MANAGER_TIMEOUT_MS;
+
+  $('#appr-count').textContent = list.length;
+
+  if (list.length === 0) {
+    $('#approvals').innerHTML = `<div class="dt" style="padding:18px 0;text-align:center">
+      ${isHR
+        ? 'No pending requests. New submissions appear here first.'
+        : 'No escalations. HR handles new requests. If HR is silent for 5 days, the request lands here.'}
+    </div>`;
+    return;
+  }
+
+  $('#approvals').innerHTML = list.map(a => {
+    const sinceMs = isHR ? ageMs(a.pendingSince) : ageMs(a.escalatedAt);
+    const leftMs  = Math.max(0, timeoutMs - sinceMs);
+    const cls     = urgencyClass(sinceMs, timeoutMs);
+    const label   = isHR
+      ? `pending ${fmtAge(sinceMs)} · ${fmtAge(leftMs)} to escalate`
+      : `escalated ${fmtAge(sinceMs)} ago · ${fmtAge(leftMs)} to auto-reject`;
+
+    return `
+      <div class="appr">
+        <div class="who2">
+          <div class="nm">${a.emp}
+            <span class="pill ${isHR ? '' : 'mgr'}">${isHR ? 'HR step' : 'Escalated'}</span>
+          </div>
+          <div class="dt">${TYPES[a.type] || a.type} · ${a.from}${a.from !== a.to ? ' → ' + a.to : ''} · ${a.days} day(s)</div>
+          ${a.reason ? `<div class="rs">"${a.reason}"</div>` : ''}
+          <div class="dt" style="color:${urgencyColor[cls]}">${label}</div>
+        </div>
+        <div class="acts">
+          <button class="btn ok"  data-id="${a.id}" data-d="APPROVED">Approve</button>
+          <button class="btn bad" data-id="${a.id}" data-d="REJECTED">Reject</button>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+$('#approvals').addEventListener('click', e => {
+  const btn = e.target.closest('button[data-id]');
+  if (!btn) return;
+  decide(btn.dataset.id, btn.dataset.d, btn);
+});
+
+async function decide(id, decision, btnEl) {
+  const isHR = role === 'hr';
+  const list = isHR ? state.pendingHR : state.pendingManager;
+  const i = list.findIndex(a => a.id === id);
+  if (i === -1) return;
+  const a = list[i];
+
+  if (btnEl) btnEl.disabled = true;
+  try {
+    await apiFetch(CONFIG.routes.decide, {
+      method: 'POST',
+      body: JSON.stringify({
+        request_id: a.id,
+        employee_id: a.employee_id,
+        decision,
+        role,
+      }),
+    });
+
+    list.splice(i, 1);
+    if (decision === 'APPROVED') {
+      state.leaves.push({ emp: a.emp, type: a.type, from: a.from, to: a.to });
+      state.approvedThisWeek += 1;
+      toast(`Approved${isHR ? '' : ' (escalated)'} — workflow updated`, 'ok');
+    } else {
+      toast(`Rejected${isHR ? ' by HR' : ''} — workflow updated`);
+    }
+    renderAll();
+  } catch (err) {
+    if (btnEl) btnEl.disabled = false;
+    toast(`Decision API error: ${err.message}`, 'err');
+  }
+}
+
+function renderCalendar() {
+  const y = state.view.getFullYear(), m = state.view.getMonth();
+  $('#month-label').textContent =
+    state.view.toLocaleString(undefined, { month:'long', year:'numeric' });
+
+  const firstDow = new Date(y, m, 1).getDay();
+  const daysInMonth = new Date(y, m + 1, 0).getDate();
+  const todayKey = iso(today);
+
+  let html = ['S','M','T','W','T','F','S']
+    .map(d => `<div class="dow">${d}</div>`).join('');
+
+  for (let i = 0; i < firstDow; i++) html += `<div class="cell blank"></div>`;
+
+  for (let d = 1; d <= daysInMonth; d++) {
+    const key = iso(new Date(y, m, d));
+    const items = state.leaves.filter(l => l.from <= key && key <= l.to);
+    const chips = items.slice(0, 2).map(l =>
+      `<span class="chip ${l.type}" title="${l.emp} · ${TYPES[l.type] || l.type}">${l.emp.split(' ')[0]}</span>`
+    ).join('');
+    const more = items.length > 2
+      ? `<span class="chip more">+${items.length - 2}</span>` : '';
+    html += `<div class="cell${key === todayKey ? ' today' : ''}"><b>${d}</b>${chips}${more}</div>`;
+  }
+
+  $('#calendar').innerHTML = html;
+}
+
+$('#prev-month').addEventListener('click', () => {
+  state.view = new Date(state.view.getFullYear(), state.view.getMonth() - 1, 1);
+  renderCalendar();
+});
+$('#next-month').addEventListener('click', () => {
+  state.view = new Date(state.view.getFullYear(), state.view.getMonth() + 1, 1);
+  renderCalendar();
+});
+
+$('#download').addEventListener('click', () => {
+  const rows = [['Employee','Leave type','From','To','Status']];
+  state.leaves.forEach(l => rows.push([l.emp, TYPES[l.type] || l.type, l.from, l.to, 'APPROVED']));
+  state.pendingHR.forEach(a =>
+    rows.push([a.emp, TYPES[a.type] || a.type, a.from, a.to, 'PENDING_HR']));
+  state.pendingManager.forEach(a =>
+    rows.push([a.emp, TYPES[a.type] || a.type, a.from, a.to, 'PENDING_MANAGER']));
+
+  const csv = rows.map(r => r.map(c => `"${c}"`).join(',')).join('\n');
+  const url = URL.createObjectURL(new Blob([csv], { type:'text/csv' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = 'leave-report.csv'; a.click();
+  URL.revokeObjectURL(url);
+  toast('Report downloaded', 'ok');
+});
+
+function renderAll() {
+  renderKpis();
+  renderApprovals();
+  renderCalendar();
+}
+
+const authClaims = requireAuth();
+if (authClaims) {
+  applyRoleUi(authClaims);
+  renderAll();
+  syncQueueFromBackend();
+}
+</script>
+</body>
+</html>

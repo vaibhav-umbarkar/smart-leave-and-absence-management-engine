@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>My Leave — Employee</title>
+<style>
+  body { margin: 0; font-family: system-ui, sans-serif; background: #f5f7fb; color: #0f172a; }
+  body.auth-checking main { display: none; }
+  header { display: flex; align-items: center; gap: 16px; padding: 14px 24px;
+           background: #fff; border-bottom: 1px solid #e2e8f0; flex-wrap: wrap; }
+  .logo { font-weight: 700; }
+  .logo span { color: #2563eb; }
+  .spacer { flex: 1; }
+  .who { font-size: 13.5px; color: #64748b; }
+  .avatar { display: inline-grid; place-items: center; width: 32px; height: 32px;
+            border-radius: 50%; background: #dbeafe; color: #1d4ed8;
+            font-weight: 600; margin-right: 8px; }
+  .auth-bar { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+  .auth-pill { padding: 4px 10px; border-radius: 99px; background: #eff6ff; color: #1d4ed8; font-weight: 600; }
+  .auth-link { color: #2563eb; text-decoration: none; border: 1px solid #c7d2fe; padding: 5px 10px; border-radius: 8px; font-weight: 600; }
+
+  main { max-width: 1180px; margin: 0 auto; padding: 24px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: #64748b; font-size: 13px; margin: 0 0 20px; }
+
+  .balances { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+              gap: 14px; margin-bottom: 20px; }
+  .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 18px;
+          box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+  .b-name { font-weight: 600; font-size: 13.5px; }
+  .b-avail { font-size: 26px; font-weight: 700; margin-top: 4px; }
+  .b-avail small { font-size: 12px; font-weight: 500; color: #64748b; }
+  .bar { height: 8px; border-radius: 99px; background: #eef2f7; overflow: hidden;
+         display: flex; margin-top: 12px; }
+  .bar i { display: block; height: 100%; }
+  .bar .used { background: #2563eb; }
+  .bar .pending { background: #93c5fd; }
+  .b-meta { display: flex; justify-content: space-between; font-size: 11.5px;
+            color: #64748b; margin-top: 8px; }
+
+  .grid { display: grid; grid-template-columns: 1fr 1.35fr; gap: 16px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+
+  label { display: block; font-size: 12px; color: #64748b; margin: 12px 0 6px; }
+  input, select, textarea { width: 100%; box-sizing: border-box; padding: 9px 11px;
+          border: 1px solid #e2e8f0; border-radius: 9px; font-size: 13.5px;
+          font-family: inherit; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .check { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; }
+  .check input { width: auto; }
+  .btn { border: 0; border-radius: 9px; padding: 10px 16px; font-weight: 600;
+         font-size: 13.5px; cursor: pointer; background: #2563eb; color: #fff;
+         font-family: inherit; }
+  .btn:disabled { opacity: .6; cursor: not-allowed; }
+  .btn.block { width: 100%; margin-top: 16px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-size: 11px; text-transform: uppercase; color: #64748b;
+       padding: 8px 6px; border-bottom: 1px solid #e2e8f0; }
+  td { padding: 10px 6px; border-bottom: 1px solid #f1f5f9; }
+  .badge { display: inline-block; padding: 3px 9px; border-radius: 99px;
+           font-size: 11px; font-weight: 600; }
+  .badge.ok   { background: #dcfce7; color: #15803d; }
+  .badge.warn { background: #fef3c7; color: #b45309; }
+  .badge.bad  { background: #fee2e2; color: #b91c1c; }
+
+  #toast { position: fixed; right: 20px; bottom: 20px; z-index: 50; }
+  .toast { background: #0f172a; color: #fff; padding: 11px 15px; border-radius: 10px;
+           font-size: 13px; margin-top: 8px; }
+  .toast.ok  { background: #15803d; }
+  .toast.err { background: #b91c1c; }
+</style>
+</head>
+<body class="auth-checking">
+
+<header>
+  <div class="logo">Leave<span>Desk</span></div>
+  <div class="auth-bar">
+    <span class="auth-pill" id="api-status">API Ready</span>
+    <a class="auth-link" id="login-link" href="#">Sign Out</a>
+  </div>
+  <div class="spacer"></div>
+  <div class="who"><span class="avatar" id="user-ini">PS</span><span id="user-name">Priya Sharma · <b>Employee</b></span></div>
+</header>
+
+<main>
+  <h1>My leave</h1>
+  <p class="sub">Balances for <b id="year-label"></b>. Pending requests are held but not deducted until approval.</p>
+
+  <section class="balances" id="balances"></section>
+
+  <div class="grid">
+    <section class="card">
+      <h2 style="font-size:14px;margin:0 0 14px">Apply for leave</h2>
+      <form id="leave-form">
+        <label>Employee ID</label>
+        <input type="text" id="f-emp-id" value="emp-001" required />
+
+        <label>Leave type</label>
+        <select id="f-type">
+          <option value="sick">Sick</option>
+          <option value="casual">Casual</option>
+          <option value="earned" selected>Earned</option>
+          <option value="unpaid">Unpaid</option>
+        </select>
+
+        <div class="row">
+          <div><label>From</label><input type="date" id="f-from" required /></div>
+          <div><label>To</label>  <input type="date" id="f-to" required /></div>
+        </div>
+
+        <div class="check">
+          <input type="checkbox" id="f-half" />
+          <label for="f-half" style="margin:0">Half day (single date only)</label>
+        </div>
+
+        <label>Reason</label>
+        <textarea id="f-reason" rows="3" placeholder="Short note for your manager"></textarea>
+
+        <button class="btn block" id="submit-btn" type="submit">Submit request</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2 style="font-size:14px;margin:0 0 14px">Leave history</h2>
+      <table>
+        <thead><tr><th>Type</th><th>Dates</th><th>Days</th><th>Status</th></tr></thead>
+        <tbody id="history-body"></tbody>
+      </table>
+    </section>
+  </div>
+</main>
+
+<div id="toast"></div>
+
+<script>
+const CONFIG = {
+  apiBase: "https://s9x12q40c8.execute-api.ap-south-1.amazonaws.com",
+  region: "ap-south-1",
+  userPoolId: "ap-south-1_KcWZFFI6V",
+  clientId: "2tuqhdj3ki3mt84bc5nddq2vrc",
+  cognitoDomain: "https://ap-south-1kcwzffi6v.auth.ap-south-1.amazoncognito.com",
+  redirectUri: `${window.location.origin}${window.location.pathname}`,
+  routes: {
+    submitLeave: "/leaves",
+    getLeaves: "/leaves",
+    getBalances: "/balances",
+  },
+};
+
+const $ = s => document.querySelector(s);
+const today = new Date(); today.setHours(0,0,0,0);
+const shift = n => { const d = new Date(today); d.setDate(d.getDate() + n); return d; };
+const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const parse = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); };
+
+const todayStr = iso(today);
+$('#f-from').min = todayStr;
+$('#f-to').min = todayStr;
+
+$('#f-from').addEventListener('change', () => {
+  const fromVal = $('#f-from').value;
+  $('#f-to').min = fromVal && fromVal > todayStr ? fromVal : todayStr;
+});
+
+function workingDays(from, to) {
+  const a = parse(from), b = parse(to);
+  if (!a || !b || b < a) return 0;
+  let n = 0; const c = new Date(a);
+  while (c <= b) { if (c.getDay() !== 0 && c.getDay() !== 6) n++; c.setDate(c.getDate()+1); }
+  return n;
+}
+
+const TYPES  = { sick:'Sick', casual:'Casual', earned:'Earned', unpaid:'Unpaid' };
+const STATUS = {
+  PENDING_MANAGER: { t:'Pending manager', c:'warn' },
+  PENDING_HR:      { t:'Pending HR',      c:'warn' },
+  APPROVED:        { t:'Approved',        c:'ok'   },
+  REJECTED:        { t:'Rejected',        c:'bad'  },
+  AUTO_REJECTED:   { t:'Auto-rejected',   c:'bad'  },
+};
+
+const state = {
+  year: today.getFullYear(),
+  balances: [
+    { code:'sick',   type:'Sick',   quota:10, carry:2, used:3, pending:1 },
+    { code:'casual', type:'Casual', quota:12, carry:0, used:5, pending:0 },
+    { code:'earned', type:'Earned', quota:20, carry:5, used:8, pending:2 },
+    { code:'unpaid', type:'Unpaid', quota:null, carry:0, used:1, pending:0 },
+  ],
+  history: [
+    { id:'LR-1043', type:'earned', from:iso(shift(22)), to:iso(shift(31)), days:8, status:'PENDING_HR' },
+    { id:'LR-1041', type:'earned', from:iso(shift(-20)), to:iso(shift(-18)), days:3, status:'APPROVED' },
+    { id:'LR-1042', type:'sick',   from:iso(shift(-12)), to:iso(shift(-12)), days:1, status:'APPROVED' },
+    { id:'LR-1044', type:'casual', from:iso(shift(-8)),  to:iso(shift(-8)),  days:1, status:'REJECTED' },
+  ],
+};
+
+function normalizeHistoryItem(h) {
+  const rawType = String(h.leave_type ?? h.type ?? h.leaveType ?? '').toLowerCase();
+  const from = h.from_date ?? h.from ?? h.fromDate ?? h.start_date ?? '';
+  const to = h.to_date ?? h.to ?? h.toDate ?? h.end_date ?? '';
+  const days = h.days ?? h.total_days ?? '';
+  const status = String(h.status ?? 'PENDING_MANAGER').toUpperCase();
+  return {
+    id: h.request_id ?? h.id ?? '',
+    type: rawType,
+    from,
+    to,
+    days,
+    status,
+  };
+}
+
+function normalizeBalanceItem(b) {
+  const code = String(b.code ?? b.leave_type ?? b.type ?? '').toLowerCase();
+  const label = b.type ?? TYPES[code] ?? (code ? code[0].toUpperCase() + code.slice(1) : 'Leave');
+  const quota = b.quota !== undefined ? b.quota : (b.total_quota !== undefined ? b.total_quota : null);
+  return {
+    code,
+    type: label,
+    quota,
+    carry: Number(b.carry ?? b.carry_forward ?? 0),
+    used: Number(b.used ?? 0),
+    pending: Number(b.pending ?? 0),
+  };
+}
+
+function parseJwt(token) {
+  try {
+    const base64Url = token.split('.')[1];
+    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(atob(base64));
+  } catch {
+    return null;
+  }
+}
+
+function captureTokenFromHash() {
+  if (!window.location.hash) return;
+  const params = new URLSearchParams(window.location.hash.slice(1));
+  const token = params.get("id_token") || params.get("access_token");
+  if (token) {
+    sessionStorage.setItem("cognito_token", token);
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+  }
+}
+
+function getToken() {
+  const token = sessionStorage.getItem("cognito_token") || "";
+  if (!token) return "";
+  const claims = parseJwt(token);
+  if (!claims || (claims.exp && claims.exp * 1000 <= Date.now())) {
+    sessionStorage.removeItem("cognito_token");
+    return "";
+  }
+  return token;
+}
+
+function redirectToLogin() {
+  if (!CONFIG.cognitoDomain || !CONFIG.clientId) return;
+  const loginUrl =
+    `${CONFIG.cognitoDomain}/login?client_id=${encodeURIComponent(CONFIG.clientId)}` +
+    `&response_type=token&scope=openid+email+profile` +
+    `&redirect_uri=${encodeURIComponent(CONFIG.redirectUri)}`;
+  window.location.replace(loginUrl);
+}
+
+function logout() {
+  sessionStorage.removeItem("cognito_token");
+  if (!CONFIG.cognitoDomain || !CONFIG.clientId) {
+    window.location.reload();
+    return;
+  }
+  const logoutUrl =
+    `${CONFIG.cognitoDomain}/logout?client_id=${encodeURIComponent(CONFIG.clientId)}` +
+    `&logout_uri=${encodeURIComponent(CONFIG.redirectUri)}`;
+  window.location.replace(logoutUrl);
+}
+
+function initAuthUi(claims) {
+  const link = $("#login-link");
+  if (link) {
+    link.textContent = "Sign Out";
+    link.href = "#";
+    link.onclick = e => { e.preventDefault(); logout(); };
+  }
+  const email = claims?.email || claims?.["cognito:username"] || "";
+  if (email && $('#user-name')) {
+    $('#user-name').innerHTML = `${email} · <b>Employee</b>`;
+  }
+}
+
+function requireAuth() {
+  captureTokenFromHash();
+  const token = getToken();
+  if (!token) {
+    redirectToLogin();
+    return null;
+  }
+  document.body.classList.remove("auth-checking");
+  return parseJwt(token);
+}
+
+async function apiFetch(path, options = {}) {
+  const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
+  const token = getToken();
+  if (token && !headers.Authorization) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  const res = await fetch(`${CONFIG.apiBase}${path}`, { ...options, headers });
+  const text = await res.text();
+  let data = {};
+  try { data = text ? JSON.parse(text) : {}; } catch { data = { raw: text }; }
+  if (!res.ok) {
+    throw new Error(data.message || data.error || `HTTP ${res.status}`);
+  }
+  return data;
+}
+
+function renderBalances() {
+  $('#balances').innerHTML = state.balances.map(raw => {
+    const b = normalizeBalanceItem(raw);
+    const cap       = b.quota == null ? null : Number(b.quota) + Number(b.carry);
+    const available = cap == null ? '∞' : Math.max(cap - b.used - b.pending, 0);
+    const availLabel = cap == null ? 'Unlimited' : `${available} <small>days left</small>`;
+    const usedPct = cap ? Math.min(b.used / cap * 100, 100) : 0;
+    const pendPct = cap ? Math.min(b.pending / cap * 100, 100 - usedPct) : 0;
+    const meta = cap == null
+      ? `<span>No quota</span><span>Used ${b.used}</span>`
+      : `<span>Used ${b.used} · Pending ${b.pending}</span><span>Quota ${b.quota}${b.carry ? ` +${b.carry} carry` : ''}</span>`;
+    return `
+      <div class="card">
+        <div class="b-name">${b.type}</div>
+        <div class="b-avail">${availLabel}</div>
+        <div class="bar">
+          <i class="used" style="width:${usedPct}%"></i>
+          <i class="pending" style="width:${pendPct}%"></i>
+        </div>
+        <div class="b-meta">${meta}</div>
+      </div>`;
+  }).join('');
+}
+
+function renderHistory() {
+  $('#history-body').innerHTML = state.history.map(raw => {
+    const h = normalizeHistoryItem(raw);
+    const s = STATUS[h.status] || STATUS.PENDING_MANAGER;
+    const typeLabel = TYPES[h.type] || (h.type ? h.type[0].toUpperCase() + h.type.slice(1) : '-');
+    const dates = !h.from && !h.to ? '-' : (h.from === h.to || !h.to ? h.from : `${h.from} → ${h.to}`);
+    return `<tr>
+      <td>${typeLabel}</td>
+      <td>${dates}</td>
+      <td>${h.days}</td>
+      <td><span class="badge ${s.c}">${s.t}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+function toast(msg, kind='') {
+  const el = document.createElement('div');
+  el.className = 'toast ' + kind;
+  el.textContent = msg;
+  $('#toast').appendChild(el);
+  setTimeout(() => el.remove(), 4000);
+}
+
+async function syncFromBackend() {
+  const empId = encodeURIComponent($('#f-emp-id').value.trim() || 'emp-001');
+  try {
+    const [balRes, histRes] = await Promise.allSettled([
+      apiFetch(`${CONFIG.routes.getBalances}?employee_id=${empId}`),
+      apiFetch(`${CONFIG.routes.getLeaves}?employee_id=${empId}`),
+    ]);
+    if (balRes.status === 'fulfilled' && Array.isArray(balRes.value.balances)) {
+      state.balances = balRes.value.balances.map(normalizeBalanceItem);
+    }
+    if (histRes.status === 'fulfilled') {
+      const rawList = histRes.value.leaves || histRes.value.items || [];
+      if (Array.isArray(rawList)) {
+        state.history = rawList.map(normalizeHistoryItem);
+      }
+    }
+    $('#api-status').textContent = 'API Connected';
+    renderBalances();
+    renderHistory();
+  } catch {
+    $('#api-status').textContent = 'Local Preview';
+  }
+}
+
+$('#leave-form').addEventListener('submit', async e => {
+  e.preventDefault();
+
+  const employeeId = $('#f-emp-id').value.trim() || 'emp-001';
+  const type = $('#f-type').value;
+  const from = $('#f-from').value;
+  const to   = $('#f-to').value;
+  const half = $('#f-half').checked;
+  const reason = $('#f-reason').value.trim();
+
+  if (!from || !to)        return toast('Pick both dates', 'err');
+  if (from < todayStr || to < todayStr) return toast('Past dates are not allowed', 'err');
+  if (to < from)           return toast('To date cannot be earlier than From date', 'err');
+  if (half && from !== to) return toast('Half-day needs a single date', 'err');
+
+  const days = half ? 0.5 : workingDays(from, to);
+  if (days === 0)          return toast('No working days in that range', 'err');
+
+  const btn = $('#submit-btn');
+  btn.disabled = true;
+
+  const payload = {
+    employee_id: employeeId,
+    leave_type: type,
+    from_date: from,
+    to_date: to,
+    days,
+    half_day: half,
+    reason,
+  };
+
+  try {
+    const res = await apiFetch(CONFIG.routes.submitLeave, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+
+    state.history.unshift({
+      id: res.request_id || res.id || ('LR-' + Math.floor(Math.random() * 9000 + 1000)),
+      type, from, to, days,
+      status: res.status || 'PENDING_MANAGER',
+    });
+
+    const b = state.balances.find(x => x.code === type);
+    if (b) b.pending += days;
+
+    renderBalances();
+    renderHistory();
+    e.target.reset();
+    $('#f-emp-id').value = employeeId;
+    $('#f-from').min = todayStr;
+    $('#f-to').min = todayStr;
+    toast(`Submitted (${res.request_id || 'workflow started'})`, 'ok');
+  } catch (err) {
+    toast(`API error: ${err.message}`, 'err');
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+const authClaims = requireAuth();
+if (authClaims) {
+  initAuthUi(authClaims);
+  $('#year-label').textContent = state.year;
+  renderBalances();
+  renderHistory();
+  syncFromBackend();
+}
+</script>
+</body>
+</html>

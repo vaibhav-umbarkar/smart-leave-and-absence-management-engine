@@ -1,0 +1,219 @@
+{
+  "Comment": "Leave Approval Workflow: HR First (5d) -> Auto-Escalate to Manager (5d) -> Auto-Reject",
+  "QueryLanguage": "JSONPath",
+  "StartAt": "WaitForHRApproval",
+  "States": {
+    "WaitForHRApproval": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "Parameters": {
+        "FunctionName": "arn:aws:lambda:ap-south-1:173587201530:function:leave-finalize-handler",
+        "Payload": {
+          "action": "REGISTER_HR_WAIT",
+          "employee_id.$": "$.employee_id",
+          "request_id.$": "$.request_id",
+          "task_token.$": "$$.Task.Token"
+        }
+      },
+      "TimeoutSeconds": 432000,
+      "ResultPath": "$.hrResult",
+      "Next": "CheckHRDecision",
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.Timeout"
+          ],
+          "ResultPath": "$.hrTimeoutError",
+          "Next": "EscalateToManager"
+        },
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.errorInfo",
+          "Next": "SetRejectedByError"
+        }
+      ]
+    },
+    "CheckHRDecision": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.hrResult.decision",
+          "StringEquals": "APPROVED",
+          "Next": "FinalizeApproval"
+        }
+      ],
+      "Default": "SetRejectedByHR"
+    },
+    "SetRejectedByHR": {
+      "Type": "Pass",
+      "Parameters": {
+        "employee_id.$": "$.employee_id",
+        "request_id.$": "$.request_id",
+        "leave_type.$": "$.leave_type",
+        "from_date.$": "$.from_date",
+        "to_date.$": "$.to_date",
+        "days.$": "$.days",
+        "employee_email.$": "$.employee_email",
+        "final_status": "REJECTED",
+        "reason_note": "Rejected by HR."
+      },
+      "Next": "FinalizeRejection"
+    },
+    "EscalateToManager": {
+      "Type": "Task",
+      "Resource": "arn:aws:lambda:ap-south-1:173587201530:function:leave-finalize-handler",
+      "Parameters": {
+        "action": "ESCALATE_TO_MANAGER",
+        "employee_id.$": "$.employee_id",
+        "request_id.$": "$.request_id",
+        "leave_type.$": "$.leave_type",
+        "from_date.$": "$.from_date",
+        "to_date.$": "$.to_date",
+        "days.$": "$.days",
+        "employee_email.$": "$.employee_email",
+        "manager_email.$": "$.manager_email"
+      },
+      "ResultPath": "$.escalationResult",
+      "Next": "WaitForManagerApproval",
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.errorInfo",
+          "Next": "SetRejectedByError"
+        }
+      ]
+    },
+    "WaitForManagerApproval": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "Parameters": {
+        "FunctionName": "arn:aws:lambda:ap-south-1:173587201530:function:leave-finalize-handler",
+        "Payload": {
+          "action": "REGISTER_MANAGER_WAIT",
+          "employee_id.$": "$.employee_id",
+          "request_id.$": "$.request_id",
+          "task_token.$": "$$.Task.Token"
+        }
+      },
+      "TimeoutSeconds": 432000,
+      "ResultPath": "$.managerResult",
+      "Next": "CheckManagerDecision",
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.Timeout"
+          ],
+          "ResultPath": "$.managerTimeoutError",
+          "Next": "ManagerTimeoutReject"
+        },
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.errorInfo",
+          "Next": "SetRejectedByError"
+        }
+      ]
+    },
+    "CheckManagerDecision": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.managerResult.decision",
+          "StringEquals": "APPROVED",
+          "Next": "FinalizeApproval"
+        }
+      ],
+      "Default": "SetRejectedByManager"
+    },
+    "SetRejectedByManager": {
+      "Type": "Pass",
+      "Parameters": {
+        "employee_id.$": "$.employee_id",
+        "request_id.$": "$.request_id",
+        "leave_type.$": "$.leave_type",
+        "from_date.$": "$.from_date",
+        "to_date.$": "$.to_date",
+        "days.$": "$.days",
+        "employee_email.$": "$.employee_email",
+        "final_status": "REJECTED",
+        "reason_note": "Rejected by manager after escalation."
+      },
+      "Next": "FinalizeRejection"
+    },
+    "ManagerTimeoutReject": {
+      "Type": "Pass",
+      "Parameters": {
+        "employee_id.$": "$.employee_id",
+        "request_id.$": "$.request_id",
+        "leave_type.$": "$.leave_type",
+        "from_date.$": "$.from_date",
+        "to_date.$": "$.to_date",
+        "days.$": "$.days",
+        "employee_email.$": "$.employee_email",
+        "final_status": "AUTO_REJECTED",
+        "reason_note": "Auto-rejected due to manager inaction after 5 days."
+      },
+      "Next": "FinalizeRejection"
+    },
+    "SetRejectedByError": {
+      "Type": "Pass",
+      "Parameters": {
+        "employee_id.$": "$.employee_id",
+        "request_id.$": "$.request_id",
+        "leave_type.$": "$.leave_type",
+        "from_date.$": "$.from_date",
+        "to_date.$": "$.to_date",
+        "days.$": "$.days",
+        "employee_email.$": "$.employee_email",
+        "final_status": "REJECTED",
+        "reason_note": "Rejected due to workflow error."
+      },
+      "Next": "FinalizeRejection"
+    },
+    "FinalizeApproval": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "arn:aws:lambda:ap-south-1:173587201530:function:leave-finalize-handler",
+        "Payload": {
+          "action": "FINALIZE",
+          "employee_id.$": "$.employee_id",
+          "request_id.$": "$.request_id",
+          "leave_type.$": "$.leave_type",
+          "from_date.$": "$.from_date",
+          "to_date.$": "$.to_date",
+          "days.$": "$.days",
+          "employee_email.$": "$.employee_email",
+          "final_status": "APPROVED",
+          "reason_note": "Approved through leave workflow."
+        }
+      },
+      "End": true
+    },
+    "FinalizeRejection": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "arn:aws:lambda:ap-south-1:173587201530:function:leave-finalize-handler",
+        "Payload": {
+          "action": "FINALIZE",
+          "employee_id.$": "$.employee_id",
+          "request_id.$": "$.request_id",
+          "leave_type.$": "$.leave_type",
+          "from_date.$": "$.from_date",
+          "to_date.$": "$.to_date",
+          "days.$": "$.days",
+          "employee_email.$": "$.employee_email",
+          "final_status.$": "$.final_status",
+          "reason_note.$": "$.reason_note"
+        }
+      },
+      "End": true
+    }
+  }
+}
